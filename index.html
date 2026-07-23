@@ -459,6 +459,51 @@
       border-color: var(--danger);
     }
 
+    .manage-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.55rem;
+      min-height: 0;
+    }
+
+    .manage-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.22rem 0.45rem 0.22rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--surface2-glass);
+      border: 1px solid var(--border);
+      color: var(--text);
+      max-width: 180px;
+    }
+
+    .manage-chip span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .manage-chip-del {
+      flex-shrink: 0;
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 1rem;
+      line-height: 1;
+      padding: 0 0.1rem;
+      border-radius: 50%;
+      transition: color 0.15s;
+    }
+
+    .manage-chip-del:hover {
+      color: var(--danger);
+    }
+
     .toolbar {
       display: flex;
       flex-wrap: wrap;
@@ -767,6 +812,7 @@
             />
             <button type="button" class="btn-ghost" id="add-assignee-btn">Add</button>
           </div>
+          <div class="manage-list" id="staff-manage-list"></div>
         </div>
         <div>
           <label for="duty">Duty</label>
@@ -781,6 +827,7 @@
             />
             <button type="button" class="btn-ghost" id="add-duty-btn">Add</button>
           </div>
+          <div class="manage-list" id="duty-manage-list"></div>
         </div>
         <div>
           <label for="week">Week number</label>
@@ -1217,6 +1264,7 @@
               localStorage.setItem(STAFF_CUSTOM_KEY, JSON.stringify(customStaffCache));
             } catch (e) {}
             populateSelects();
+            renderManageLists();
             render();
           },
           function (err) {
@@ -1262,6 +1310,7 @@
               localStorage.setItem(DUTIES_CUSTOM_KEY, JSON.stringify(customDutyCache));
             } catch (e) {}
             populateSelects();
+            renderManageLists();
             render();
           },
           function (err) {
@@ -2105,6 +2154,51 @@
         }
       }
 
+      function renderManageLists() {
+        var staffEl = document.getElementById("staff-manage-list");
+        var dutyEl = document.getElementById("duty-manage-list");
+        if (staffEl) {
+          var staffList = getStaffList();
+          staffEl.innerHTML = staffList.map(function (s) {
+            return (
+              '<span class="manage-chip" title="' + escapeHtml(s.name) + '">' +
+              '<span style="color:' + escapeHtml(s.fg) + ';background:' + escapeHtml(s.bg) + ';padding:0.1rem 0.35rem;border-radius:6px;">' +
+              escapeHtml(s.name) +
+              '</span>' +
+              '<button type="button" class="manage-chip-del" data-staff-del="' + escapeHtml(s.id) + '" aria-label="Remove ' + escapeHtml(s.name) + '">×</button>' +
+              '</span>'
+            );
+          }).join("");
+        }
+        if (dutyEl) {
+          var dutyList = getDutyList();
+          dutyEl.innerHTML = dutyList.map(function (d) {
+            return (
+              '<span class="manage-chip" title="' + escapeHtml(d.label) + '">' +
+              '<span style="color:' + escapeHtml(d.fg) + ';background:' + escapeHtml(d.bg) + ';padding:0.1rem 0.35rem;border-radius:6px;">' +
+              escapeHtml(d.label) +
+              '</span>' +
+              '<button type="button" class="manage-chip-del" data-duty-del="' + escapeHtml(d.id) + '" aria-label="Remove ' + escapeHtml(d.label) + '">×</button>' +
+              '</span>'
+            );
+          }).join("");
+        }
+      }
+
+      function deleteStaff(id) {
+        var list = readCustomStaff().filter(function (s) { return s.id !== id; });
+        saveCustomStaff(list);
+        populateSelects();
+        renderManageLists();
+      }
+
+      function deleteDutyType(id) {
+        var list = readCustomDuty().filter(function (d) { return d.id !== id; });
+        saveCustomDuty(list);
+        populateSelects();
+        renderManageLists();
+      }
+
       function addCustomAssignee() {
         var input = document.getElementById("new-assignee-name");
         var name = input.value.trim();
@@ -2131,6 +2225,7 @@
         custom.push(entry);
         saveCustomStaff(custom);
         populateSelects({ assigneeId: entry.id });
+        renderManageLists();
         input.value = "";
         input.focus();
       }
@@ -2161,6 +2256,7 @@
         custom.push(entry);
         saveCustomDuty(custom);
         populateSelects({ dutyId: entry.id });
+        renderManageLists();
         input.value = "";
         input.focus();
       }
@@ -2521,7 +2617,32 @@
         }
       });
 
+      document.getElementById("staff-manage-list").addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-staff-del]");
+        if (!btn) return;
+        var id = btn.getAttribute("data-staff-del");
+        var staff = getStaffList();
+        var person = staff.find ? staff.find(function (s) { return s.id === id; }) : null;
+        var name = person ? person.name : "this person";
+        if (confirm("Remove \"" + name + "\" from the roster? Their existing tasks will stay.")) {
+          deleteStaff(id);
+        }
+      });
+
+      document.getElementById("duty-manage-list").addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-duty-del]");
+        if (!btn) return;
+        var id = btn.getAttribute("data-duty-del");
+        var duties = getDutyList();
+        var duty = duties.find ? duties.find(function (d) { return d.id === id; }) : null;
+        var label = duty ? duty.label : "this duty";
+        if (confirm("Remove \"" + label + "\" duty type? Existing tasks with this duty will stay.")) {
+          deleteDutyType(id);
+        }
+      });
+
       populateSelects();
+      renderManageLists();
       initFirebaseIfConfigured();
       render();
     })();
