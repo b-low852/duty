@@ -1279,13 +1279,17 @@
     }
 
     /* ---------- 3D cartoon mascot ---------- */
+    /* Sweepy walks along the top edge of the box in view (positioned from JS). */
     .mascot {
-      position: relative;
-      flex-shrink: 0;
-      margin-left: auto;
-      width: 120px;
-      height: 128px;
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 50;
+      width: 92px;
+      height: 98px;
       min-height: 0;
+      will-change: transform;
+      opacity: 0;
       padding: 0;
       background: none;
       border: none;
@@ -1295,8 +1299,58 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    .mascot,
+    .mascot:hover,
     .mascot:active {
-      transform: none;
+      transition: opacity 0.5s;
+    }
+
+    .mascot.ready {
+      opacity: 1;
+    }
+
+    /* Turns to face the way it's walking */
+    .mascot-flip {
+      display: block;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.35s var(--bounce);
+    }
+
+    .mascot.face-left .mascot-flip {
+      transform: scaleX(-1);
+    }
+
+    /* Walking: quicker bounce and stepping feet */
+    .mascot.walking .m-hop {
+      animation: m-bob 0.45s ease-in-out infinite;
+    }
+
+    .mascot.walking .m-squash {
+      animation-duration: 0.45s;
+    }
+
+    .mascot.walking .m-shadow {
+      animation-duration: 0.45s;
+    }
+
+    .m-foot-l,
+    .m-foot-r {
+      transform-origin: 80px 146px;
+    }
+
+    .mascot.walking .m-foot-l {
+      animation: m-step 0.45s ease-in-out infinite;
+    }
+
+    .mascot.walking .m-foot-r {
+      animation: m-step 0.45s ease-in-out infinite;
+      animation-delay: -0.225s;
+    }
+
+    @keyframes m-step {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(4px, -6px); }
     }
 
     .mascot-svg {
@@ -1518,20 +1572,22 @@
       transform: none;
     }
 
+    /* When Sweepy is near the left side, talk to the right instead */
+    .mascot.bubble-right .mascot-bubble {
+      right: auto;
+      left: calc(100% - 10px);
+      border-radius: 14px 14px 14px 4px;
+      transform-origin: bottom left;
+    }
+
     @media (max-width: 600px) {
-      header .logo {
-        display: none;
-      }
       .mascot {
-        width: 84px;
-        height: 90px;
+        width: 74px;
+        height: 79px;
       }
       .mascot-bubble {
-        top: calc(100% - 4px);
-        right: 0;
-        max-width: 210px;
-        border-radius: 14px 4px 14px 14px;
-        transform-origin: top right;
+        max-width: 190px;
+        font-size: 0.8rem;
       }
     }
 
@@ -1955,6 +2011,7 @@
       </div>
       <button type="button" class="mascot" id="mascot" aria-label="Sweepy the mascot — tap to say hi">
         <span class="mascot-bubble" id="mascot-bubble" aria-live="polite"></span>
+        <span class="mascot-flip" id="mascot-flip">
         <span class="mascot-tilt" id="mascot-tilt">
         <svg class="mascot-svg" viewBox="0 0 160 170" aria-hidden="true">
           <defs>
@@ -2000,8 +2057,8 @@
           <g class="m-hop">
             <g class="m-squash">
               <!-- feet -->
-              <ellipse cx="62" cy="146" rx="13" ry="8" fill="url(#m-foot)" />
-              <ellipse cx="98" cy="146" rx="13" ry="8" fill="url(#m-foot)" />
+              <ellipse class="m-foot-l" cx="62" cy="146" rx="13" ry="8" fill="url(#m-foot)" />
+              <ellipse class="m-foot-r" cx="98" cy="146" rx="13" ry="8" fill="url(#m-foot)" />
 
               <!-- broom (behind the hand) -->
               <g class="m-broom">
@@ -2044,6 +2101,7 @@
             </g>
           </g>
         </svg>
+        </span>
         </span>
       </button>
     </header>
@@ -4097,9 +4155,11 @@
             var dy = pending.y - (r.top + r.height / 2);
             var nx = Math.max(-1, Math.min(1, dx / 500));
             var ny = Math.max(-1, Math.min(1, dy / 400));
-            tilt.style.setProperty("--ry", (nx * 32).toFixed(1) + "deg");
+            // The body is mirrored when walking left, so mirror the look direction too.
+            var f = mascotEl.classList.contains("face-left") ? -1 : 1;
+            tilt.style.setProperty("--ry", (nx * 32 * f).toFixed(1) + "deg");
             tilt.style.setProperty("--rx", (-ny * 18).toFixed(1) + "deg");
-            pupils.setAttribute("transform", "translate(" + (nx * 4).toFixed(2) + " " + (ny * 3).toFixed(2) + ")");
+            pupils.setAttribute("transform", "translate(" + (nx * 4 * f).toFixed(2) + " " + (ny * 3).toFixed(2) + ")");
           });
         }
         window.addEventListener("mousemove", function (e) {
@@ -4108,6 +4168,74 @@
         window.addEventListener("touchstart", function (e) {
           if (e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY);
         }, { passive: true });
+      })();
+
+      /* Walk: Sweepy paces along the top edge of the box (.panel) in view, following you as you scroll. */
+      (function () {
+        var el = document.getElementById("mascot");
+        document.body.appendChild(el); // out of the header so fixed positioning is relative to the screen
+        var FEET = 0.9; // feet sit at ~90% of the mascot's height
+        var SPEED = 42; // px per second
+        var st = { x: null, y: null, dir: -1, pauseUntil: 0, last: 0 };
+        var hovered = false;
+        el.addEventListener("mouseenter", function () { hovered = true; });
+        el.addEventListener("mouseleave", function () { hovered = false; });
+
+        /** The box whose top edge Sweepy should stand on: the first panel still on screen. */
+        function currentBox() {
+          var panels = document.querySelectorAll(".wrap > .panel");
+          for (var i = 0; i < panels.length; i++) {
+            var r = panels[i].getBoundingClientRect();
+            if (r.bottom > 160) return r;
+          }
+          return panels.length ? panels[panels.length - 1].getBoundingClientRect() : null;
+        }
+
+        function frame(t) {
+          var dt = st.last ? Math.min(0.05, (t - st.last) / 1000) : 0;
+          st.last = t;
+          var box = currentBox();
+          if (box) {
+            var w = el.offsetWidth;
+            var h = el.offsetHeight;
+            var minX = box.left + 6;
+            var maxX = Math.max(minX, box.right - w - 6);
+            // Stand on the box's top border; if it's scrolled off, stay pinned near the top of the screen.
+            var edge = Math.max(box.top, h * FEET + 8);
+            var targetY = edge - h * FEET;
+            if (st.x === null) {
+              st.x = maxX - 20;
+              st.y = targetY;
+            }
+            st.y += (targetY - st.y) * Math.min(1, dt * 10);
+
+            var talking = el.classList.contains("remind") || el.classList.contains("cheer");
+            var moving = !reduceMotion && !hovered && !talking && t > st.pauseUntil;
+            if (moving) {
+              st.x += st.dir * SPEED * dt;
+              if (st.x <= minX) {
+                st.x = minX;
+                st.dir = 1;
+                st.pauseUntil = t + 1200;
+              } else if (st.x >= maxX) {
+                st.x = maxX;
+                st.dir = -1;
+                st.pauseUntil = t + 1200;
+              } else if (Math.random() < dt * 0.12) {
+                // Stop now and then to look around
+                st.pauseUntil = t + 1500 + Math.random() * 2000;
+              }
+            }
+            st.x = Math.min(maxX, Math.max(minX, st.x));
+            el.style.transform = "translate3d(" + st.x.toFixed(1) + "px," + st.y.toFixed(1) + "px,0)";
+            el.classList.toggle("walking", moving);
+            el.classList.toggle("face-left", st.dir < 0);
+            el.classList.toggle("bubble-right", st.x + w / 2 < window.innerWidth / 2);
+            el.classList.add("ready");
+          }
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
       })();
 
       var CHEERS = ["Nice work! 🎉", "Crushed it! 💥", "Sparkly clean! ✨", "You rock! 🤘", "Legend! 🏅", "Woohoo! 🥳"];
