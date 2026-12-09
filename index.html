@@ -1913,7 +1913,11 @@
        * Duties auto-assign must fill every single week, in this priority order.
        * They are handed out before any other duty so they never run out of people.
        */
-      var MUST_ASSIGN_WEEKLY = [/^\s*office\s+area\s*\(\s*sweep/i, /^\s*clean\s+the\s+toilet/i];
+      var MUST_ASSIGN_WEEKLY = [
+        /^\s*office\s+area\s*\(\s*sweep/i,
+        /^\s*clean\s+the\s+toilet/i,
+        /^\s*take\s+out\s+the\s+trash/i
+      ];
 
       function mustAssignRank(d) {
         if (!d) return -1;
@@ -2906,24 +2910,89 @@
         var assignee;
         var duty;
 
-        // Priority: must-assign duties (Office area, then toilet) → monthly duty when it's due → the rest.
+        // Priority: must-assign weekly duties (Office area, toilet, trash) → monthly duty when it's due →
+        // the rest, longest-since-done first so they take turns in the spare slot.
         // One task per person, so later duties are only filled while people are still free.
+        var targetMon = mondayFromIsoWeekKey(weekKey).getTime();
+        function lastDoneBefore(dutyId) {
+          var best = -Infinity;
+          for (var k = 0; k < tasks.length; k++) {
+            if (tasks[k].dutyId !== dutyId) continue;
+            var wkK = getTaskWeekKey(tasks[k]);
+            if (!wkK) continue;
+            var m = mondayFromIsoWeekKey(wkK).getTime();
+            if (m < targetMon && m > best) best = m;
+          }
+          return best;
+        }
         duties = duties
           .map(function (x, i) {
             var r = mustAssignRank(x);
             var tier = r !== -1 ? r : dutySchedule(x) === "monthly" ? 100 : 200;
-            return { duty: x, tier: tier, i: i };
+            return { duty: x, tier: tier, last: tier === 200 ? lastDoneBefore(x.id) : 0, i: i };
           })
           .sort(function (a, b) {
-            return a.tier - b.tier || a.i - b.i;
+            return a.tier - b.tier || a.last - b.last || a.i - b.i;
           })
           .map(function (x) {
             return x.duty;
           });
 
+        // Keep only as many duties as there are free people (priority ones are first, so always kept).
+        var freeCount = staff.filter(function (p) {
+          return !assigneeHasTaskInWeek(tasks, p.id, weekKey);
+        }).length;
+        var chosen = duties
+          .filter(function (x) {
+            return shouldAutoAssignDuty(x, weekKey, tasks);
+          })
+          .slice(0, freeCount);
+
+        /** Last week (before this one) the person had a non-priority ("lighter") duty. */
+        function lastLightTurn(personId) {
+          var best = -Infinity;
+          for (var k = 0; k < tasks.length; k++) {
+            var t = tasks[k];
+            if (!assigneeIdsMatch(t.assigneeId, personId)) continue;
+            if (isMustAssignWeeklyDuty(dutyById(t.dutyId))) continue;
+            var wkK = getTaskWeekKey(t);
+            if (!wkK) continue;
+            var m = mondayFromIsoWeekKey(wkK).getTime();
+            if (m < targetMon && m > best) best = m;
+          }
+          return best;
+        }
+
+        /** Lighter slot goes to whoever had one longest ago, so everyone takes turns. */
+        function pickLightTurn(dutyId) {
+          var lastWeekK = prevIsoWeekKey(weekKey);
+          var pool = staff.filter(function (p) {
+            return (
+              !assigneeHasTaskInWeek(tasks, p.id, weekKey) &&
+              !(lastWeekK && assigneeHadDutyInWeeks(tasks, p.id, dutyId, [lastWeekK]))
+            );
+          });
+          pool.sort(function (a, b) {
+            var la = lastLightTurn(a.id);
+            var lb = lastLightTurn(b.id);
+            if (la !== lb) return la < lb ? -1 : 1;
+            return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+          });
+          return pool[0] || null;
+        }
+
+        // Hand out the lighter duties first (fair turns), then the priority ones to the rest.
+        duties = chosen
+          .filter(function (x) {
+            return !isMustAssignWeeklyDuty(x);
+          })
+          .concat(chosen.filter(isMustAssignWeeklyDuty));
+
         for (d = 0; d < duties.length; d++) {
           if (!shouldAutoAssignDuty(duties[d], weekKey, tasks)) continue;
-          assignee = pickAssigneeForDuty(staff, tasks, weekKey, duties[d].id, lastWeekMap, duties[d]);
+          assignee = isMustAssignWeeklyDuty(duties[d]) ? null : pickLightTurn(duties[d].id);
+          assignee =
+            assignee || pickAssigneeForDuty(staff, tasks, weekKey, duties[d].id, lastWeekMap, duties[d]);
           if (!assignee) continue;
           tasks.unshift(createAutoTask(weekKey, assignee.id, duties[d].id));
           created++;
