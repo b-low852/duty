@@ -1590,6 +1590,129 @@
       }
     }
 
+    /* ---------- Collapsible weeks ---------- */
+    [data-week-toggle] {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    [data-week-toggle]:focus-visible {
+      outline: 3px solid var(--accent3);
+      outline-offset: -3px;
+    }
+
+    .week-chevron {
+      display: inline-block;
+      color: var(--accent);
+      font-size: 0.9rem;
+      transition: transform 0.3s var(--bounce);
+    }
+
+    .week-block:not(.collapsed) .week-label .week-chevron {
+      transform: rotate(90deg);
+    }
+
+    .week-label {
+      border-radius: 12px;
+      padding: 0.25rem 0.4rem;
+      margin-left: -0.4rem;
+      transition: background 0.2s;
+    }
+
+    .week-label:hover {
+      background: rgba(167, 139, 250, 0.1);
+    }
+
+    .week-block.collapsed {
+      margin-bottom: 0.6rem;
+      padding-bottom: 0.6rem;
+    }
+
+    .week-block.collapsed .week-label {
+      margin-bottom: 0;
+    }
+
+    .week-summary {
+      flex-basis: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.3rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+      padding-left: 1.2rem;
+    }
+
+    .week-summary-text {
+      font-weight: 700;
+      margin-right: 0.25rem;
+      color: var(--muted);
+    }
+
+    .mini-badge {
+      font-size: 0.72rem;
+      padding: 0.12rem 0.55rem;
+    }
+
+    tr.week-collapsed td {
+      transition: background 0.2s;
+    }
+
+    tr.week-collapsed:hover td {
+      background: rgba(167, 139, 250, 0.12);
+    }
+
+    tr.week-collapsed td[colspan] {
+      color: var(--muted);
+    }
+
+    td.week-open-cell {
+      position: relative;
+    }
+
+    td.week-open-cell::after {
+      content: "▾ hide";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0.4rem;
+      font-family: var(--font);
+      font-size: 0.7rem;
+      font-weight: 700;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    td.week-open-cell:hover::after {
+      opacity: 0.8;
+    }
+
+    td.week-open-cell:hover {
+      filter: brightness(1.15);
+    }
+
+    .older-toggle {
+      display: block;
+      width: 100%;
+      min-height: 40px;
+      margin-top: 0.5rem;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--muted);
+      border: 2px dashed var(--border-strong);
+      font-size: 0.88rem;
+    }
+
+    .older-toggle:hover {
+      color: var(--text);
+      border-color: var(--accent);
+      background: rgba(167, 139, 250, 0.1);
+    }
+
+    tr.older-row td {
+      border-bottom: none;
+    }
+
     /* ---------- Ask Sweepy chat bot ---------- */
     .bot-log {
       display: flex;
@@ -4066,31 +4189,64 @@
         var groups = groupTasksByCalendarWeek(tasks);
         var cardsHtml = "";
         var tableRows = "";
+        var todayMon = mondayFromIsoWeekKey(isoWeekKeyToday()).getTime();
+        var pastShown = 0;
+        var olderHidden = 0;
 
         for (var g = 0; g < groups.length; g++) {
           var grp = groups[g];
+          // Only the most recent past weeks are listed; the rest hide behind "Show older weeks".
+          var isPast = grp.weekKey === "_none" || mondayFromIsoWeekKey(grp.weekKey).getTime() < todayMon;
+          if (isPast) {
+            if (pastShown >= RECENT_PAST_WEEKS && !showOlderWeeks) {
+              olderHidden++;
+              continue;
+            }
+            pastShown++;
+          }
           var list = grp.tasks;
           var dateSample = grp.dateSample;
           var altClass = g % 2 === 1 ? " alt" : "";
           var badgeExtra = grp.labelBadgeClass || "";
+          var open = isWeekOpen(grp.weekKey);
+          var keyAttr = escapeHtml(grp.weekKey);
+          var summary = weekSummaryHtml(list);
 
-          cardsHtml += '<div class="week-block">';
-          cardsHtml += '<div class="week-label">';
+          // Phone cards: tap the week header to show / hide its tasks
+          cardsHtml += '<div class="week-block' + (open ? "" : " collapsed") + '">';
+          cardsHtml +=
+            '<div class="week-label" data-week-toggle="' + keyAttr + '" role="button" tabindex="0" aria-expanded="' +
+            (open ? "true" : "false") + '">';
+          cardsHtml += '<span class="week-chevron" aria-hidden="true">▸</span>';
           cardsHtml += '<span class="week-num' + altClass + badgeExtra + '">' + escapeHtml(grp.labelPrimary) + "</span>";
           if (dateSample && grp.labelPrimary !== dateSample) {
             cardsHtml += '<span class="week-dates">' + escapeHtml(dateSample) + "</span>";
           }
+          if (!open) cardsHtml += '<span class="week-summary">' + summary + "</span>";
           cardsHtml += "</div>";
-          cardsHtml += '<div class="task-list">';
-
-          for (var i = 0; i < list.length; i++) {
-            cardsHtml += taskCardHtml(list[i]);
+          if (open) {
+            cardsHtml += '<div class="task-list">';
+            for (var i = 0; i < list.length; i++) {
+              cardsHtml += taskCardHtml(list[i]);
+            }
+            cardsHtml += "</div>";
           }
-          cardsHtml += "</div></div>";
+          cardsHtml += "</div>";
 
+          // Desktop table: collapsed weeks become one clickable summary row
+          if (!open) {
+            tableRows +=
+              '<tr class="week-group-start week-collapsed" data-week-toggle="' + keyAttr +
+              '" role="button" tabindex="0" aria-expanded="false" title="Click to show this week">' +
+              '<td class="merged-week' + altClass + badgeExtra + '">' + escapeHtml(grp.weekTable || "—") + "</td>" +
+              '<td class="merged-dates">' + escapeHtml(grp.dateTable || "—") + "</td>" +
+              '<td colspan="6"><span class="week-chevron" aria-hidden="true">▸</span> ' + summary + "</td>" +
+              "</tr>";
+            continue;
+          }
           var rowspan = list.length;
           for (var r = 0; r < list.length; r++) {
-            tableRows += taskTableRowHtml(
+            var rowHtml = taskTableRowHtml(
               list[r],
               r === 0,
               r === list.length - 1,
@@ -4100,7 +4256,25 @@
               g % 2 === 1,
               grp.labelBadgeClass
             );
+            if (r === 0) {
+              // The merged week cell collapses the group when clicked
+              rowHtml = rowHtml.replace(
+                '<td class="merged-week',
+                '<td data-week-toggle="' + keyAttr + '" role="button" tabindex="0" aria-expanded="true" title="Click to hide this week" class="week-open-cell merged-week'
+              );
+            }
+            tableRows += rowHtml;
           }
+        }
+
+        if (olderHidden > 0 || showOlderWeeks) {
+          var olderLabel = showOlderWeeks
+            ? "▴ Hide older weeks"
+            : "▾ Show " + olderHidden + " older week" + (olderHidden === 1 ? "" : "s");
+          cardsHtml += '<button type="button" class="older-toggle" data-older-toggle>' + olderLabel + "</button>";
+          tableRows +=
+            '<tr class="older-row"><td colspan="8"><button type="button" class="older-toggle" data-older-toggle>' +
+            olderLabel + "</button></td></tr>";
         }
 
         root.innerHTML =
@@ -4113,6 +4287,53 @@
           "</tr></thead><tbody>" +
           tableRows +
           "</tbody></table>";
+      }
+
+      /* ---------- Collapsible weeks ---------- */
+      var RECENT_PAST_WEEKS = 4;
+      var showOlderWeeks = false;
+      var WEEK_OPEN_KEY = "office-duty-week-open-v1";
+      var weekOpenState = {};
+      try {
+        weekOpenState = JSON.parse(localStorage.getItem(WEEK_OPEN_KEY) || "{}") || {};
+      } catch (e) {
+        weekOpenState = {};
+      }
+
+      /** This week and upcoming weeks start open; past weeks start folded. Clicks are remembered. */
+      function isWeekOpen(weekKey) {
+        if (Object.prototype.hasOwnProperty.call(weekOpenState, weekKey)) return !!weekOpenState[weekKey];
+        if (weekKey === "_none") return false;
+        var todayK = isoWeekKeyToday();
+        if (weekKey === todayK) return true;
+        return mondayFromIsoWeekKey(weekKey).getTime() > mondayFromIsoWeekKey(todayK).getTime();
+      }
+
+      function toggleWeek(weekKey) {
+        weekOpenState[weekKey] = !isWeekOpen(weekKey);
+        try {
+          localStorage.setItem(WEEK_OPEN_KEY, JSON.stringify(weekOpenState));
+        } catch (e) {}
+        render();
+      }
+
+      /** "4 tasks · 3/4 done" + the people's names, for a folded week. */
+      function weekSummaryHtml(list) {
+        var done = list.filter(function (t) {
+          return t.completed;
+        }).length;
+        var all = done === list.length;
+        var html =
+          '<span class="week-summary-text">' + list.length + " task" + (list.length === 1 ? "" : "s") + " · " +
+          done + "/" + list.length + " done " + (all ? "✅" : "⏳") + "</span>";
+        var seen = {};
+        list.forEach(function (t) {
+          var s = staffById(t.assigneeId);
+          if (seen[s.name]) return;
+          seen[s.name] = true;
+          html += ' <span class="badge mini-badge" style="' + badgeStyle(escapeHtml(s.bg), escapeHtml(s.fg)) + '">' + escapeHtml(s.name) + "</span>";
+        });
+        return html;
       }
 
       /** Progress bar: this week's tasks if any, else all tasks. */
@@ -4636,6 +4857,13 @@
       });
 
       var tasksRoot = document.getElementById("tasks-root");
+      tasksRoot.addEventListener("keydown", function (e) {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        var weekToggle = e.target.closest("[data-week-toggle]");
+        if (!weekToggle || e.target !== weekToggle) return;
+        e.preventDefault();
+        toggleWeek(weekToggle.getAttribute("data-week-toggle"));
+      });
       tasksRoot.addEventListener("change", function (e) {
         var target = e.target;
         if (target.getAttribute("data-action") !== "toggle") return;
@@ -4651,6 +4879,16 @@
         toggleComplete(row.getAttribute("data-id"), target.checked);
       });
       tasksRoot.addEventListener("click", function (e) {
+        if (e.target.closest("[data-older-toggle]")) {
+          showOlderWeeks = !showOlderWeeks;
+          render();
+          return;
+        }
+        var weekToggle = e.target.closest("[data-week-toggle]");
+        if (weekToggle && !e.target.closest("input, button")) {
+          toggleWeek(weekToggle.getAttribute("data-week-toggle"));
+          return;
+        }
         var btn = e.target.closest("[data-action='delete']");
         if (!btn) return;
         var row = btn.closest("[data-id]");
