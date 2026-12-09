@@ -4998,6 +4998,22 @@
           return null;
         }
 
+        /* The boss (Kelvin) gets a special pass: no duties, just compliments. */
+        var BOSS_ID = "__boss__";
+        var BOSS_RE = /\bkelvin\b/i;
+        function isBoss() {
+          return meId === BOSS_ID;
+        }
+        var BOSS_LINES = [
+          ["Welcome, ", { b: "Boss Kelvin" }, "! 👑 You're the boss — no duties for you. Just sit back and watch the office sparkle ✨"],
+          ["Oh hi ", { b: "Boss" }, "! 🫡 Bosses don't sweep floors. Your only task: say “good job” to the team 😄"],
+          [{ b: "Kelvin" }, " = Boss 👑 No task needed! Ask “everyone this week” to see what the team is doing."]
+        ];
+        var bossTurn = 0;
+        function bossReply() {
+          return BOSS_LINES[bossTurn++ % BOSS_LINES.length];
+        }
+
         function setMe(person) {
           meId = person ? person.id : null;
           try {
@@ -5215,6 +5231,7 @@
 
           if (/^(hi|hello|hey|yo|hola)\b/.test(t) && !person) {
             var m0 = me();
+            if (isBoss()) return ["Hello ", { b: "Boss Kelvin" }, "! 👑 Everything is under control. Ask me “everyone this week” to check on the team."];
             return m0
               ? ["Hi ", { b: m0.name }, "! 👋 Ask me “what's my task?” or anything about the roster."]
               : ["Hi there! 👋 What's your name? I'll tell you your task."];
@@ -5224,6 +5241,16 @@
           if (/(\bnot me\b|\bswitch\b|\bchange name\b|\bi'?m not\b|\bi am not\b)/.test(t)) {
             setMe(null);
             return ["No problem! What's your name?"];
+          }
+          if (BOSS_RE.test(t) && !/\b(who|what'?s kelvin'?s)\b/.test(t)) {
+            if (/\b(i'?m|i am|my name|this is|it'?s)\b/.test(t) || norm(t) === "kelvin") {
+              meId = BOSS_ID;
+              try {
+                localStorage.setItem(BOT_ME_KEY, BOSS_ID);
+              } catch (e) {}
+            }
+            mascotSay("Boss is here! 🫡👑", "cheer");
+            return bossReply();
           }
           if (/\b(everyone|everybody|all tasks|whole|roster|team|list)\b/.test(t)) return answerEveryone(offset);
 
@@ -5242,6 +5269,7 @@
           }
 
           var m = me();
+          if (isBoss() && /\b(my|me|i|task|duty|job|do|what)\b/.test(t)) return bossReply();
           if (/\b(my|me|i|task|duty|job|do|what)\b/.test(t)) {
             if (m) return answerTaskFor(m, offset, true);
             return ["Tell me your name first and I'll look it up! 😊"];
@@ -5256,10 +5284,18 @@
           chips.textContent = "";
           var m = me();
           var options = [];
-          if (!m) {
+          if (isBoss()) {
+            options = [
+              { label: "👑 My task", send: "What's my task?" },
+              { label: "👥 Everyone", send: "Everyone this week" },
+              { label: "🚽 Who has the toilet?", send: "Who cleans the toilet?" },
+              { label: "🙋 I'm not Kelvin", send: "I'm not Kelvin" }
+            ];
+          } else if (!m) {
             getStaffList().forEach(function (s) {
               options.push({ label: "I'm " + s.name, send: "I'm " + s.name });
             });
+            options.push({ label: "👑 I'm Kelvin", send: "I'm Kelvin" });
             options.push({ label: "Everyone this week", send: "Everyone this week" });
           } else {
             options = [
@@ -5314,7 +5350,9 @@
 
         // Greeting
         var greetMe = me();
-        addMsg("bot", greetMe
+        addMsg("bot", isBoss()
+          ? ["Welcome back, ", { b: "Boss Kelvin" }, "! 👑 The team is on it."]
+          : greetMe
           ? ["Welcome back! 👋 Tap “My task” or ask me anything about the duties."]
           : ["Hi! I'm ", { b: "Sweepy" }, " 🤖 Tell me your name and I'll tell you your task."]);
         renderChips();
