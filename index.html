@@ -197,7 +197,6 @@
     /* ---------- Header ---------- */
     header {
       position: relative;
-      z-index: 5;
       margin-bottom: 1.75rem;
       display: flex;
       align-items: center;
@@ -1279,9 +1278,9 @@
     }
 
     /* ---------- 3D cartoon mascot ---------- */
-    /* Sweepy walks along the top edge of the box in view (positioned from JS). */
+    /* Sweepy walks along the top edge of the "Add a task" box (positioned from JS). */
     .mascot {
-      position: fixed;
+      position: absolute;
       left: 0;
       top: 0;
       z-index: 50;
@@ -4170,44 +4169,29 @@
         }, { passive: true });
       })();
 
-      /* Walk: Sweepy paces along the top edge of the box (.panel) in view, following you as you scroll. */
+      /* Walk: Sweepy paces back and forth along the top edge of the "Add a task" box only. */
       (function () {
         var el = document.getElementById("mascot");
-        document.body.appendChild(el); // out of the header so fixed positioning is relative to the screen
+        var box = document.querySelector(".panel-add-task");
+        if (!box) return;
+        box.appendChild(el); // lives on the box, so it scrolls with the page like normal content
         var FEET = 0.9; // feet sit at ~90% of the mascot's height
         var SPEED = 42; // px per second
-        var st = { x: null, y: null, dir: -1, pauseUntil: 0, last: 0 };
+        var st = { x: null, dir: -1, pauseUntil: 0, last: 0 };
         var hovered = false;
         el.addEventListener("mouseenter", function () { hovered = true; });
         el.addEventListener("mouseleave", function () { hovered = false; });
 
-        /** The box whose top edge Sweepy should stand on: the first panel still on screen. */
-        function currentBox() {
-          var panels = document.querySelectorAll(".wrap > .panel");
-          for (var i = 0; i < panels.length; i++) {
-            var r = panels[i].getBoundingClientRect();
-            if (r.bottom > 160) return r;
-          }
-          return panels.length ? panels[panels.length - 1].getBoundingClientRect() : null;
-        }
-
         function frame(t) {
           var dt = st.last ? Math.min(0.05, (t - st.last) / 1000) : 0;
           st.last = t;
-          var box = currentBox();
-          if (box) {
+          if (!document.hidden) {
             var w = el.offsetWidth;
             var h = el.offsetHeight;
-            var minX = box.left + 6;
-            var maxX = Math.max(minX, box.right - w - 6);
-            // Stand on the box's top border; if it's scrolled off, stay pinned near the top of the screen.
-            var edge = Math.max(box.top, h * FEET + 8);
-            var targetY = edge - h * FEET;
-            if (st.x === null) {
-              st.x = maxX - 20;
-              st.y = targetY;
-            }
-            st.y += (targetY - st.y) * Math.min(1, dt * 10);
+            var minX = 10;
+            var maxX = Math.max(minX, box.clientWidth - w - 10);
+            if (st.x === null) st.x = maxX - 20;
+            st.y = -h * FEET; // feet on the box's top border
 
             var talking = el.classList.contains("remind") || el.classList.contains("cheer");
             var moving = !reduceMotion && !hovered && !talking && t > st.pauseUntil;
@@ -4230,7 +4214,7 @@
             el.style.transform = "translate3d(" + st.x.toFixed(1) + "px," + st.y.toFixed(1) + "px,0)";
             el.classList.toggle("walking", moving);
             el.classList.toggle("face-left", st.dir < 0);
-            el.classList.toggle("bubble-right", st.x + w / 2 < window.innerWidth / 2);
+            el.classList.toggle("bubble-right", st.x + w / 2 < box.clientWidth / 2);
             el.classList.add("ready");
           }
           requestAnimationFrame(frame);
