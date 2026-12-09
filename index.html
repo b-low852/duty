@@ -1590,6 +1590,146 @@
       }
     }
 
+    /* ---------- Ask Sweepy chat bot ---------- */
+    .bot-log {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      max-height: 260px;
+      min-height: 60px;
+      overflow-y: auto;
+      padding: 0.25rem 0.25rem 0.5rem;
+      scroll-behavior: smooth;
+    }
+
+    .bot-msg {
+      display: flex;
+      align-items: flex-end;
+      gap: 0.5rem;
+      max-width: 88%;
+      animation: pop-in 0.3s var(--bounce) both;
+    }
+
+    .bot-msg.me {
+      align-self: flex-end;
+      flex-direction: row-reverse;
+    }
+
+    .bot-avatar {
+      flex-shrink: 0;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 0.95rem;
+      background: radial-gradient(circle at 35% 30%, #ede9fe, #8b5cf6 70%, #5b21b6);
+      box-shadow: 0 4px 10px rgba(139, 92, 246, 0.4);
+    }
+
+    .bot-bubble {
+      padding: 0.6rem 0.85rem;
+      border-radius: 16px 16px 16px 4px;
+      background: var(--surface2-glass);
+      border: 1px solid var(--border);
+      font-size: 0.92rem;
+      line-height: 1.45;
+      white-space: pre-line;
+      word-break: break-word;
+    }
+
+    .bot-msg.me .bot-bubble {
+      border-radius: 16px 16px 4px 16px;
+      background: var(--grad);
+      border-color: transparent;
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .bot-bubble b {
+      color: #f9a8d4;
+    }
+
+    .bot-bubble .badge {
+      font-size: 0.8rem;
+      vertical-align: middle;
+    }
+
+    .bot-bubble .bot-action {
+      display: inline-block;
+      margin-top: 0.5rem;
+      min-height: 36px;
+      padding: 0.3rem 0.85rem;
+      font-size: 0.85rem;
+      border-radius: 999px;
+      background: var(--success);
+      color: #0b2a17;
+    }
+
+    .bot-bubble .bot-action:hover {
+      transform: translateY(-2px) scale(1.04);
+    }
+
+    .bot-typing span {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin: 0 2px;
+      border-radius: 50%;
+      background: var(--muted);
+      animation: bot-dot 1s infinite ease-in-out;
+    }
+
+    .bot-typing span:nth-child(2) { animation-delay: 0.15s; }
+    .bot-typing span:nth-child(3) { animation-delay: 0.3s; }
+
+    @keyframes bot-dot {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+      40% { transform: translateY(-5px); opacity: 1; }
+    }
+
+    .bot-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin: 0.6rem 0;
+    }
+
+    .bot-chip {
+      min-height: 34px;
+      padding: 0.25rem 0.8rem;
+      font-size: 0.82rem;
+      border-radius: 999px;
+      background: var(--surface2-glass);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+    }
+
+    .bot-chip:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .bot-form {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .bot-form input {
+      flex: 1;
+      min-width: 0;
+      border-radius: 999px;
+      padding-left: 1.1rem;
+    }
+
+    .bot-send {
+      flex-shrink: 0;
+      width: 48px;
+      padding: 0;
+      border-radius: 50%;
+      font-size: 1.1rem;
+    }
+
     /* ---------- Add-task steps ---------- */
     .sr-only {
       position: absolute !important;
@@ -2105,6 +2245,16 @@
       </button>
     </header>
 
+    <section class="panel bot-panel" aria-labelledby="bot-heading">
+      <h2 id="bot-heading"><span class="h-emoji" aria-hidden="true">🤖</span>Ask Sweepy <span class="muted">· your duty helper</span></h2>
+      <div class="bot-log" id="bot-log" role="log" aria-live="polite"></div>
+      <div class="bot-chips" id="bot-chips"></div>
+      <form class="bot-form" id="bot-form" autocomplete="off">
+        <input type="text" id="bot-input" placeholder="Type your name, or ask “what's my task?”" aria-label="Message Sweepy" maxlength="200" />
+        <button type="submit" class="btn-primary bot-send" aria-label="Send">➤</button>
+      </form>
+    </section>
+
     <section class="panel panel-add-task" aria-labelledby="add-heading">
       <div class="add-task-layout">
         <div class="add-task-form-col">
@@ -2236,6 +2386,7 @@
       </div>
       <div id="tasks-root"></div>
     </section>
+
   </div>
 
   <div class="cal-modal" id="calendar-modal" role="presentation" aria-hidden="true">
@@ -4169,10 +4320,10 @@
         }, { passive: true });
       })();
 
-      /* Walk: Sweepy paces back and forth along the top edge of the "Add a task" box only. */
+      /* Walk: Sweepy paces back and forth along the top edge of the first box (the Ask Sweepy chat). */
       (function () {
         var el = document.getElementById("mascot");
-        var box = document.querySelector(".panel-add-task");
+        var box = document.querySelector(".bot-panel") || document.querySelector(".panel-add-task");
         if (!box) return;
         box.appendChild(el); // lives on the box, so it scrolls with the page like normal content
         var FEET = 0.9; // feet sit at ~90% of the mascot's height
@@ -4583,6 +4734,360 @@
           deleteDutyType(id);
         }
       });
+
+      /* ---------- Ask Sweepy: a mini helper bot that answers from the live roster ---------- */
+      (function () {
+        var BOT_ME_KEY = "office-duty-bot-me-v1";
+        var log = document.getElementById("bot-log");
+        var chips = document.getElementById("bot-chips");
+        var form = document.getElementById("bot-form");
+        var input = document.getElementById("bot-input");
+        if (!log || !form) return;
+
+        var meId = null;
+        try {
+          meId = localStorage.getItem(BOT_ME_KEY);
+        } catch (e) {}
+
+        function norm(s) {
+          return String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
+        }
+
+        function me() {
+          if (!meId) return null;
+          var list = getStaffList();
+          for (var i = 0; i < list.length; i++) if (list[i].id === meId) return list[i];
+          return null;
+        }
+
+        function setMe(person) {
+          meId = person ? person.id : null;
+          try {
+            if (meId) localStorage.setItem(BOT_ME_KEY, meId);
+            else localStorage.removeItem(BOT_ME_KEY);
+          } catch (e) {}
+        }
+
+        /** Find a staff member named in the text ("I'm pak ho", "garry", "pakho", "pak"). */
+        function findPerson(text) {
+          var list = getStaffList();
+          var n = norm(text);
+          var i;
+          for (i = 0; i < list.length; i++) {
+            if (norm(list[i].name) && n.indexOf(norm(list[i].name)) !== -1) return list[i];
+          }
+          var words = String(text).toLowerCase().split(/[^a-z0-9]+/);
+          for (i = 0; i < list.length; i++) {
+            var key = norm(list[i].name);
+            for (var w = 0; w < words.length; w++) {
+              if (words[w].length >= 3 && key.indexOf(words[w]) === 0) return list[i];
+            }
+          }
+          return null;
+        }
+
+        var DUTY_STOP = { the: 1, floor: 1, all: 1, out: 1, take: 1, clean: 1, area: 1 };
+
+        /** Find the duty a question is about ("who cleans the toilet?", "who does MR"). */
+        function findDuty(text) {
+          var t = String(text).toLowerCase();
+          var best = null;
+          var bestScore = 0;
+          var bestLen = 99;
+          getDutyList().forEach(function (d) {
+            var tokens = d.label.toLowerCase().split(/[^a-z]+/).filter(function (x) {
+              return x && !DUTY_STOP[x];
+            });
+            var score = 0;
+            tokens.forEach(function (tok) {
+              var stem = tok.length > 4 ? tok.slice(0, tok.length - 1) : tok; // stairs→stair, toilet→toile
+              var re = new RegExp("\\b" + stem + (tok.length <= 2 ? "\\b" : ""));
+              if (re.test(t)) score++;
+            });
+            if (score > bestScore || (score === bestScore && score > 0 && tokens.length < bestLen)) {
+              best = d;
+              bestScore = score;
+              bestLen = tokens.length;
+            }
+          });
+          return bestScore > 0 ? best : null;
+        }
+
+        function weekKeyFor(offset) {
+          var mon = mondayFromIsoWeekKey(isoWeekKeyToday());
+          mon.setDate(mon.getDate() + offset * 7);
+          return isoWeekKeyFromDate(mon);
+        }
+
+        function weekRangeLabel(key) {
+          var mon = mondayFromIsoWeekKey(key);
+          var sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+          return formatShortFromDate(mon) + "–" + formatShortFromDate(sun);
+        }
+
+        function tasksIn(key) {
+          return loadTasks().filter(function (t) {
+            return getTaskWeekKey(t) === key;
+          });
+        }
+
+        /* --- message rendering (text nodes only, never raw HTML from users) --- */
+        function el(tag, cls, text) {
+          var e = document.createElement(tag);
+          if (cls) e.className = cls;
+          if (text != null) e.textContent = text;
+          return e;
+        }
+
+        function badge(text, bg, fg) {
+          var b = el("span", "badge", text);
+          b.style.background = bg;
+          b.style.color = fg;
+          return b;
+        }
+
+        /** parts: strings, {b: text}, {badge: text, bg, fg}, {action: label, taskId}, {br: true} */
+        function addMsg(who, parts) {
+          var row = el("div", "bot-msg" + (who === "me" ? " me" : ""));
+          if (who !== "me") row.appendChild(el("div", "bot-avatar", "🧹"));
+          var bubble = el("div", "bot-bubble");
+          (Array.isArray(parts) ? parts : [parts]).forEach(function (p) {
+            if (p == null) return;
+            if (typeof p === "string") bubble.appendChild(document.createTextNode(p));
+            else if (p.b != null) bubble.appendChild(el("b", null, p.b));
+            else if (p.badge != null) bubble.appendChild(badge(p.badge, p.bg, p.fg));
+            else if (p.br) bubble.appendChild(document.createElement("br"));
+            else if (p.action) {
+              var btn = el("button", "bot-action", p.action);
+              btn.type = "button";
+              btn.setAttribute("data-bot-done", p.taskId);
+              bubble.appendChild(document.createElement("br"));
+              bubble.appendChild(btn);
+            }
+          });
+          row.appendChild(bubble);
+          log.appendChild(row);
+          log.scrollTop = log.scrollHeight;
+          return row;
+        }
+
+        function botReply(parts) {
+          var typing = addMsg("bot", []);
+          typing.querySelector(".bot-bubble").className = "bot-bubble bot-typing";
+          typing.querySelector(".bot-bubble").innerHTML = "<span></span><span></span><span></span>";
+          setTimeout(function () {
+            typing.remove();
+            addMsg("bot", parts);
+            renderChips();
+          }, reduceMotion ? 0 : 450 + Math.random() * 300);
+        }
+
+        function staffBadge(s) {
+          return { badge: s.name, bg: s.bg, fg: s.fg };
+        }
+
+        function dutyBadge(d) {
+          return { badge: d.label + " " + dutyEmoji(d.label), bg: d.bg, fg: d.fg };
+        }
+
+        /** "Your task this week is X" for one person. */
+        /** self: true when the person asking is this person ("Hi X! Your task…"), else "X's task…". */
+        function answerTaskFor(person, offset, self) {
+          var key = weekKeyFor(offset);
+          var when = offset === 0 ? "this week" : offset === 1 ? "next week" : "last week";
+          var mine = tasksIn(key).filter(function (t) {
+            return assigneeIdsMatch(t.assigneeId, person.id);
+          });
+          var out = [];
+          if (!mine.length) {
+            if (offset === 1 && !tasksIn(key).length) {
+              return [
+                "Next week (" + weekRangeLabel(key) + ") isn't assigned yet.",
+                { br: true },
+                "I'll sort it out automatically when the week starts. 🎲"
+              ];
+            }
+            if (!tasksIn(key).length) {
+              return ["There are no tasks for " + when + " (" + weekRangeLabel(key) + ") yet."];
+            }
+            return self
+              ? ["Hi ", { b: person.name }, "! You have no task " + when + " 🎉 Enjoy the break!"]
+              : [{ b: person.name }, " has no task " + when + "."];
+          }
+          if (self) out.push("Hi ", { b: person.name }, "! Your task " + when + " (" + weekRangeLabel(key) + "):");
+          else out.push({ b: person.name }, "'s task " + when + " (" + weekRangeLabel(key) + "):");
+          mine.forEach(function (t) {
+            var d = dutyById(t.dutyId);
+            out.push({ br: true }, dutyBadge(d), " ");
+            if (t.completed) {
+              out.push("✅ done" + (t.completedAt ? " on " + formatDoneDate(t.completedAt) : "") + " — great job!");
+            } else if (offset === 0) {
+              out.push("⏳ not done yet");
+              out.push({ action: "✅ I finished it", taskId: t.id });
+            } else if (offset < 0) {
+              out.push("❌ wasn't ticked off");
+            }
+            if (t.remarks) out.push({ br: true }, "📝 " + t.remarks);
+          });
+          return out;
+        }
+
+        function answerWho(duty, offset) {
+          var key = weekKeyFor(offset);
+          var hits = tasksIn(key).filter(function (t) {
+            return t.dutyId === duty.id;
+          });
+          var when = offset === 0 ? "this week" : offset === 1 ? "next week" : "last week";
+          if (!hits.length) return [dutyBadge(duty), " isn't assigned to anyone " + when + "."];
+          var out = [dutyBadge(duty), " " + when + ": "];
+          hits.forEach(function (t, i) {
+            if (i) out.push(", ");
+            out.push(staffBadge(staffById(t.assigneeId)), t.completed ? " ✅" : " ⏳");
+          });
+          return out;
+        }
+
+        function answerEveryone(offset) {
+          var key = weekKeyFor(offset);
+          var list = tasksIn(key);
+          var when = offset === 0 ? "This week" : offset === 1 ? "Next week" : "Last week";
+          if (!list.length) return [when + " (" + weekRangeLabel(key) + ") has no tasks yet."];
+          var done = list.filter(function (t) { return t.completed; }).length;
+          var out = [when + " (" + weekRangeLabel(key) + ") — " + done + "/" + list.length + " done:"];
+          list.forEach(function (t) {
+            out.push({ br: true }, staffBadge(staffById(t.assigneeId)), " → ", dutyBadge(dutyById(t.dutyId)), t.completed ? " ✅" : " ⏳");
+          });
+          return out;
+        }
+
+        var HELP = [
+          "I can help with your duties! Try:",
+          { br: true }, "• Your name, e.g. “", { b: "Eason" }, "”",
+          { br: true }, "• “What's my task?” / “next week?” / “last week?”",
+          { br: true }, "• “Who cleans the toilet?”",
+          { br: true }, "• “Everyone this week”"
+        ];
+
+        function respond(text) {
+          var t = String(text).toLowerCase().trim();
+          if (!getStaffList().length) return ["I'm still loading the roster… try again in a second. ⏳"];
+
+          var offset = /\bnext\b/.test(t) ? 1 : /\b(last|previous)\b/.test(t) ? -1 : 0;
+          var person = findPerson(text);
+
+          if (/^(hi|hello|hey|yo|hola)\b/.test(t) && !person) {
+            var m0 = me();
+            return m0
+              ? ["Hi ", { b: m0.name }, "! 👋 Ask me “what's my task?” or anything about the roster."]
+              : ["Hi there! 👋 What's your name? I'll tell you your task."];
+          }
+          if (/\b(thank|thanks|thx|ty)\b/.test(t)) return ["You're welcome! 💜 Keep it sparkly ✨"];
+          if (/\b(help|what can you|how do)\b/.test(t)) return HELP;
+          if (/(\bnot me\b|\bswitch\b|\bchange name\b|\bi'?m not\b|\bi am not\b)/.test(t)) {
+            setMe(null);
+            return ["No problem! What's your name?"];
+          }
+          if (/\b(everyone|everybody|all tasks|whole|roster|team|list)\b/.test(t)) return answerEveryone(offset);
+
+          var duty = findDuty(text);
+          if (duty && (/\bwho\b/.test(t) || !person)) {
+            if (/\bwho\b/.test(t) || !/\b(my|me|i)\b/.test(t)) return answerWho(duty, offset);
+          }
+
+          if (person) {
+            // Only remember them as "me" when they introduce themselves (or just type their name).
+            var isAboutSelf =
+              /\b(i'?m|i am|my name|this is|it'?s me)\b/.test(t) || norm(t) === norm(person.name);
+            if (isAboutSelf) setMe(person);
+            var m1 = me();
+            return answerTaskFor(person, offset, isAboutSelf || (m1 && m1.id === person.id));
+          }
+
+          var m = me();
+          if (/\b(my|me|i|task|duty|job|do|what)\b/.test(t)) {
+            if (m) return answerTaskFor(m, offset, true);
+            return ["Tell me your name first and I'll look it up! 😊"];
+          }
+          return [
+            "Hmm, I didn't catch that. 🤔 ",
+            m ? "Try “what's my task?” or “who does the trash?”." : "Type your name and I'll tell you your task!"
+          ];
+        }
+
+        function renderChips() {
+          chips.textContent = "";
+          var m = me();
+          var options = [];
+          if (!m) {
+            getStaffList().forEach(function (s) {
+              options.push({ label: "I'm " + s.name, send: "I'm " + s.name });
+            });
+            options.push({ label: "Everyone this week", send: "Everyone this week" });
+          } else {
+            options = [
+              { label: "📋 My task", send: "What's my task?" },
+              { label: "⏭️ Next week", send: "My task next week?" },
+              { label: "👥 Everyone", send: "Everyone this week" },
+              { label: "🚽 Who has the toilet?", send: "Who cleans the toilet?" },
+              { label: "🙋 I'm not " + m.name, send: "I'm not " + m.name }
+            ];
+          }
+          options.forEach(function (o) {
+            var b = el("button", "bot-chip", o.label);
+            b.type = "button";
+            b.addEventListener("click", function () {
+              send(o.send);
+            });
+            chips.appendChild(b);
+          });
+        }
+
+        function send(text) {
+          text = String(text || "").trim();
+          if (!text) return;
+          addMsg("me", text);
+          botReply(respond(text));
+        }
+
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          send(input.value);
+          input.value = "";
+        });
+
+        // "I finished it" button inside a bot answer
+        log.addEventListener("click", function (e) {
+          var b = e.target.closest("[data-bot-done]");
+          if (!b) return;
+          var id = b.getAttribute("data-bot-done");
+          var task = loadTasks().filter(function (t) { return t.id === id; })[0];
+          if (!task || task.completed) {
+            b.remove();
+            return;
+          }
+          var r = b.getBoundingClientRect();
+          burstConfetti(r.left + r.width / 2, r.top + r.height / 2);
+          toggleComplete(id, true);
+          b.remove();
+          var who = staffById(task.assigneeId).name;
+          mascotSay(who + " finished " + dutyById(task.dutyId).label + "! 🎉", "cheer");
+          botReply(["Woohoo! Marked as done. 🎉 Thanks, ", { b: who }, "!"]);
+        });
+
+        // Greeting
+        var greetMe = me();
+        addMsg("bot", greetMe
+          ? ["Welcome back! 👋 Tap “My task” or ask me anything about the duties."]
+          : ["Hi! I'm ", { b: "Sweepy" }, " 🤖 Tell me your name and I'll tell you your task."]);
+        renderChips();
+        // Staff names arrive from the cloud a moment later — refresh the name chips then.
+        var chipRefresh = setInterval(function () {
+          if (getStaffList().length) {
+            renderChips();
+            clearInterval(chipRefresh);
+          }
+        }, 500);
+      })();
 
       populateSelects();
       renderManageLists();
