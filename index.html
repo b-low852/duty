@@ -5009,6 +5009,15 @@
           ["Oh hi ", { b: "Boss" }, "! 🫡 Bosses don't sweep floors. Your only task: say “good job” to the team 😄"],
           [{ b: "Kelvin" }, " = Boss 👑 No task needed! Ask “everyone this week” to see what the team is doing."]
         ];
+        /* Little inside jokes, shown when someone introduces themselves. Key = name without spaces, lowercase. */
+        var PERSON_JOKES = {
+          pakho: ["🎮 Let's play Mobile Legends! … ", { b: "just kidding" }, " 😜 Task first!"],
+          eason: ["🧟 You like mummy aa? … ", { b: "just kidding" }, " 😆"]
+        };
+        function jokeFor(person) {
+          return PERSON_JOKES[norm(person.name)] || null;
+        }
+
         var bossTurn = 0;
         function bossReply() {
           return BOSS_LINES[bossTurn++ % BOSS_LINES.length];
@@ -5265,7 +5274,9 @@
               /\b(i'?m|i am|my name|this is|it'?s me)\b/.test(t) || norm(t) === norm(person.name);
             if (isAboutSelf) setMe(person);
             var m1 = me();
-            return answerTaskFor(person, offset, isAboutSelf || (m1 && m1.id === person.id));
+            var reply = answerTaskFor(person, offset, isAboutSelf || (m1 && m1.id === person.id));
+            var joke = isAboutSelf ? jokeFor(person) : null;
+            return joke ? reply.concat([{ br: true }, { br: true }], joke) : reply;
           }
 
           var m = me();
